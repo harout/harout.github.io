@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="hy">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Բառապաշարի քննութիւն</title>
+<style>
+  :root {
+    --bg: #faf7f2; --card: #ffffff; --ink: #1f2430; --muted: #6b7280;
+    --line: #e5e0d8; --accent: #9b2c2c; --ok: #1e7a46; --okbg: #e8f5ee;
+    --bad: #b42318; --badbg: #fdecea;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font-family: "Noto Sans Armenian", "Arian AMU", "Sylfaen", system-ui, sans-serif;
+    line-height: 1.6;
+  }
+  main { max-width: 760px; margin: 0 auto; padding: 24px 16px 64px; }
+  h1 { font-size: 1.8rem; margin: 0 0 4px; color: var(--accent); }
+  .sub { color: var(--muted); margin: 0 0 24px; }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 20px; margin-bottom: 20px; }
+  h2 { font-size: 1.25rem; margin: 0 0 6px; }
+  .instr { color: var(--muted); margin: 0 0 14px; }
+  .bank { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
+  .bank span { background: #f3ede4; border: 1px solid var(--line); border-radius: 999px; padding: 3px 12px; font-size: .95rem; }
+  .q { padding: 12px; border-radius: 10px; border: 1px solid transparent; margin-bottom: 8px; transition: background .2s; }
+  .q .num { font-weight: 700; margin-right: 6px; color: var(--accent); }
+  select {
+    font: inherit; font-size: 1rem; padding: 4px 8px; border-radius: 8px;
+    border: 1.5px solid #c9c2b6; background: #fff; max-width: 100%; margin: 2px 4px;
+  }
+  .q.ok { background: var(--okbg); border-color: #b7e0c7; }
+  .q.bad { background: var(--badbg); border-color: #f5c2bc; }
+  .q.ok select { border-color: var(--ok); }
+  .q.bad select { border-color: var(--bad); }
+  .fb { display: none; font-size: .92rem; margin-top: 6px; }
+  .q.ok .fb, .q.bad .fb { display: block; }
+  .q.ok .fb { color: var(--ok); }
+  .q.bad .fb { color: var(--bad); }
+  .match { display: grid; grid-template-columns: 1fr; gap: 0; }
+  .match .q { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+  .match .word { font-weight: 600; min-width: 170px; }
+  .defs { list-style: none; padding: 0; margin: 0 0 16px; display: grid; gap: 6px; }
+  .defs li { background: #f3ede4; border-radius: 8px; padding: 6px 12px; }
+  .defs b { color: var(--accent); margin-right: 6px; }
+  .actions { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+  button {
+    font: inherit; font-size: 1.05rem; padding: 10px 22px; border-radius: 10px; border: none; cursor: pointer;
+  }
+  #check { background: var(--accent); color: #fff; }
+  #reset { background: #eee7dc; color: var(--ink); }
+  button:hover { filter: brightness(1.07); }
+  #score { display: none; text-align: center; padding: 20px; }
+  #score .big { font-size: 2.4rem; font-weight: 700; color: var(--accent); }
+  #score .msg { font-size: 1.1rem; }
+  .missing { color: var(--bad); font-size: .95rem; display: none; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Բառապաշարի քննութիւն</h1>
+  <p class="sub">Ընտրէ ճիշդ պատասխանները, ապա սեղմէ «Ստուգէ»։ Ընդամէնը՝ 17 նիշ։</p>
+
+  <section id="score" aria-live="polite">
+    <div class="big" id="scoreNum"></div>
+    <div class="msg" id="scoreMsg"></div>
+  </section>
+
+  <section>
+    <h2>Ա. Լրացուր պարապ տեղերը</h2>
+    <p class="instr">Իւրաքանչիւր նախադասութեան համար ընտրէ ճիշդ բառը։ Իւրաքանչիւր բառ մէկ անգամ կը գործածուի։</p>
+    <div class="bank" id="bank"></div>
+    <div id="fill"></div>
+  </section>
+
+  <section>
+    <h2>Բ. Զոյգ կազմէ</h2>
+    <p class="instr">Իւրաքանչիւր բառին համար ընտրէ ճիշդ սահմանումին տառը։</p>
+    <ul class="defs" id="defs"></ul>
+    <div class="match" id="match"></div>
+  </section>
+
+  <div class="actions">
+    <button id="check">Ստուգէ</button>
+    <button id="reset">Նորէն փորձէ</button>
+    <span class="missing" id="missing">Կարգ մը հարցումներ պատասխան չունին։</span>
+  </div>
+</main>
+
+<script>
+const fill = [
+  { before: "Արամը տասը տարեկանին ղրկուեցաւ", after: "դպրոց մը, ուր աշակերտները գիշերն ալ կը մնային։", answer: "գիշերօթիկ", def: "գիշերը մնալու դպրոց (boarding school)" },
+  { before: "Հին աթոռներն ու արկղերը իջեցուցինք շէնքին", after: "։", answer: "ներքնայարկ", def: "շէնքի մը գետնին տակ եղած մասը (basement)" },
+  { before: "Տնօրէնը որոշեց անհնազանդ աշակերտը դպրոցէն", after: "։", answer: "վտարել", def: "վռնտել, դուրս դնել" },
+  { before: "Գիրքը գրադարանին մէջ չկար, բայց վերջապէս կրցայ զայն ուրիշ տեղ մը", after: "։", answer: "ճարել", def: "փնտռել գտնել, ձեռք ձգել" },
+  { before: "Պատուհանը կոտրող տղան շատ վախցաւ, բայց ի վերջոյ որոշեց", after: "։", answer: "խոստովանիլ", def: "յանցանքը ընդունիլ" },
+  { before: "Աշակերտները", after: "մտան դասարան, մէկը միւսին ետեւէն։", answer: "հերթով", def: "կարգով, շարքով" },
+  { before: "Ամբողջ օրը բանալին փնտռեցինք, բայց մեր բոլոր ջանքերը", after: "էին։", answer: "ի զուր", def: "պարապ տեղ, առանց արդիւնքի, անօգուտ" },
+  { before: "Որոշում տալէ առաջ ուսուցիչները հաւաքուեցան՝ իրարու հետ", after: "։", answer: "խորհրդակցիլ", def: "նիւթի մը շուրջ կարծիքներ փոխանակել" },
+  { before: "Ծնողները իւրաքանչիւր տարի դպրոցին", after: "կը վճարեն։", answer: "թոշակ", def: "դպրոցին վճարուած գումարը (tuition)" }
+];
+const bankOrder = ["խորհրդակցիլ","ճարել","թոշակ","ի զուր","գիշերօթիկ","վտարել","հերթով","ներքնայարկ","խոստովանիլ"];
+
+const defs = [
+  ["Ա","ուսուցիչ"],
+  ["Բ","շուրջը դառնալ"],
+  ["Գ","ընդդիմութիւն, անհնազանդութիւն"],
+  ["Դ","վախցնել գէշ հետեւանքներու մասին"],
+  ["Ե","ճաշասրահ"],
+  ["Զ","պատահած դէպք, եղած բաներ"],
+  ["Է","յեղափոխութեան դէմ. վախկոտ, չպայքարող"],
+  ["Ը","ստիպել, խօսքին վրայ հաստատ մնալ"]
+];
+const match = [
+  ["հակայեղափոխական","Է"], ["շրջան ընել","Բ"], ["սեղանատուն","Ե"], ["եղելութիւն","Զ"],
+  ["պնդել","Ը"], ["սպառնալ","Դ"], ["ըմբոստութիւն","Գ"], ["վարժապետ","Ա"]
+];
+const defText = Object.fromEntries(defs);
+
+function opt(v, label) { const o = document.createElement("option"); o.value = v; o.textContent = label; return o; }
+
+document.getElementById("bank").innerHTML = bankOrder.map(w => `<span>${w}</span>`).join("");
+
+const fillEl = document.getElementById("fill");
+fill.forEach((q, i) => {
+  const div = document.createElement("div");
+  div.className = "q";
+  const sel = document.createElement("select");
+  sel.setAttribute("aria-label", "Հարցում " + (i + 1));
+  sel.appendChild(opt("", "— ընտրէ —"));
+  bankOrder.forEach(w => sel.appendChild(opt(w, w)));
+  div.innerHTML = `<span class="num">${i + 1}.</span>${q.before} `;
+  div.appendChild(sel);
+  div.insertAdjacentHTML("beforeend", ` ${q.after}<div class="fb"></div>`);
+  fillEl.appendChild(div);
+  q.el = div; q.sel = sel;
+});
+
+document.getElementById("defs").innerHTML = defs.map(([l, d]) => `<li><b>${l}.</b>${d}</li>`).join("");
+
+const matchEl = document.getElementById("match");
+match.forEach(([word, ans], i) => {
+  const div = document.createElement("div");
+  div.className = "q";
+  div.innerHTML = `<span class="num">${i + 10}.</span><span class="word">${word}</span>`;
+  const sel = document.createElement("select");
+  sel.setAttribute("aria-label", word);
+  sel.appendChild(opt("", "—"));
+  defs.forEach(([l, d]) => sel.appendChild(opt(l, l + ". " + d)));
+  div.appendChild(sel);
+  const fb = document.createElement("div");
+  fb.className = "fb"; fb.style.flexBasis = "100%";
+  div.appendChild(fb);
+  matchEl.appendChild(div);
+  match[i] = { word, ans, el: div, sel };
+});
+
+function mark(item, correct, wrongText) {
+  item.el.classList.remove("ok", "bad");
+  item.el.classList.add(correct ? "ok" : "bad");
+  item.el.querySelector(".fb").textContent = correct ? "✓ Ճիշդ է" : wrongText;
+}
+
+document.getElementById("check").addEventListener("click", () => {
+  const all = [...fill, ...match];
+  const empty = all.some(q => !q.sel.value);
+  document.getElementById("missing").style.display = empty ? "inline" : "none";
+
+  let score = 0;
+  fill.forEach(q => {
+    const ok = q.sel.value === q.answer;
+    if (ok) score++;
+    mark(q, ok, `✗ Ճիշդ պատասխանն է՝ «${q.answer}» — ${q.def}`);
+  });
+  match.forEach(q => {
+    const ok = q.sel.value === q.ans;
+    if (ok) score++;
+    mark(q, ok, `✗ Ճիշդ պատասխանն է՝ ${q.ans}. ${defText[q.ans]}`);
+  });
+
+  const total = all.length;
+  const pct = score / total;
+  document.getElementById("scoreNum").textContent = `${score} / ${total}`;
+  document.getElementById("scoreMsg").textContent =
+    pct === 1 ? "Կեցցե՛ս։ Բոլորը ճիշդ են։" :
+    pct >= 0.8 ? "Շատ լաւ։ Նայէ կարմիր նշուածներուն։" :
+    pct >= 0.5 ? "Լաւ փորձ։ Կարդա սխալներուդ բացատրութիւնները եւ նորէն փորձէ։" :
+    "Բառերը նորէն սորվէ եւ դարձեալ փորձէ։";
+  const s = document.getElementById("score");
+  s.style.display = "block";
+  s.scrollIntoView({ behavior: "smooth", block: "start" });
+});
+
+document.getElementById("reset").addEventListener("click", () => {
+  [...fill, ...match].forEach(q => { q.sel.value = ""; q.el.classList.remove("ok", "bad"); });
+  document.getElementById("score").style.display = "none";
+  document.getElementById("missing").style.display = "none";
+  window.scrollTo({ top: 0, behavior: "smooth" });
+});
+</script>
+</body>
+</html>
